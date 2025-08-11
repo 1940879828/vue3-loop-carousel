@@ -1,7 +1,7 @@
 <template>
 <div class="carousel-container" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
   <!-- 轮播轨道 -->
-  <div ref="trackRef" class="carousel-track" :style="trackStyle" @transitionend="handleTransitionEnd">
+  <div ref="trackRef" class="carousel-track" :class="{ 'is-dragging': isDragActive }" :style="trackStyle" @transitionend="handleTransitionEnd">
     <slot />
   </div>
 
@@ -23,6 +23,7 @@
 
 <script setup lang="ts">
 import { computed, provide, ref, onMounted, onUnmounted, nextTick } from "vue"
+import { useDrag } from "@/hooks/useDrag"
 
 interface CarouselItem {
   id: string
@@ -57,6 +58,10 @@ const items = ref<CarouselItem[]>([])
 const isTransitioning = ref(false)
 // 自动轮播计时器
 let autoplayTimer: number | null = null
+// 拖拽偏移量
+const dragOffset = ref(0)
+// 是否正在拖拽
+const isDragActive = ref(false)
 // 计算真实项的数量（排除首尾克隆项）
 const realItemCount = computed(() => Math.max(0, items.value.length))
 // 当前实际索引（0 ~ realItemCount-1）
@@ -72,9 +77,14 @@ const trackStyle = computed(() => {
   const totalItems = realItemCount.value + (realItemCount.value > 1 ? 2 : 0)
   const itemWidthPercent = totalItems > 0 ? 100 / totalItems : 100
 
+  // 基础位移 + 拖拽偏移
+  const baseTranslateX = -currentIndex.value * itemWidthPercent
+  const dragTranslateX = isDragActive.value ? (dragOffset.value / (trackRef.value?.offsetWidth || 1)) * 100 : 0
+  const totalTranslateX = baseTranslateX + dragTranslateX
+
   return {
-    transform: `translateX(${-currentIndex.value * itemWidthPercent}%)`,
-    transition: isTransitioning.value ? 'transform 300ms ease-in-out' : 'none',
+    transform: `translateX(${totalTranslateX}%)`,
+    transition: isTransitioning.value && !isDragActive.value ? 'transform 300ms ease-in-out' : 'none',
     display: 'flex',
     width: `${totalItems * 100}%`
   }
@@ -223,6 +233,32 @@ onUnmounted(() => {
   stopAutoplay()
 })
 
+// 拖拽功能
+const { isDragging } = useDrag(trackRef, {
+  threshold: 50,
+  disabled: isTransitioning,
+  onDragStart: () => {
+    isDragActive.value = true
+    stopAutoplay()
+  },
+  onDragMove: (deltaX) => {
+    dragOffset.value = deltaX
+  },
+  onDragEnd: () => {
+    isDragActive.value = false
+    dragOffset.value = 0
+    if (props.autoplay) {
+      startAutoplay()
+    }
+  },
+  onSwipeLeft: () => {
+    next()
+  },
+  onSwipeRight: () => {
+    prev()
+  }
+})
+
 // 无感插入项目的方法
 function insertItemAt(index: number, itemData: any) {
   const currentRealIndex = realIndex.value
@@ -276,6 +312,16 @@ defineExpose({
 .carousel-track {
   height: 100%;
   display: flex;
+  cursor: default;
+  user-select: none;
+}
+
+.carousel-track:active {
+  cursor: grab;
+}
+
+.carousel-track.is-dragging {
+  cursor: grabbing;
 }
 
 .carousel-btn {
