@@ -14,7 +14,7 @@
     </button>
   </div>
 
-  <AppCarousel ref="carouselRef" :autoplay="false" @change="handleCarouselChange">
+  <AppCarousel ref="carouselRef" :autoplay="false" :initial-index="1" @change="handleCarouselChange">
     <AppCarouselItem v-for="(slide, index) in slides" :key="slide.id">
       <div class="carousel-slide" :class="`slide-${(index % 3) + 1}`">
         <img :src="slide.src" :alt="slide.alt" class="slide-image" />
@@ -28,7 +28,7 @@
 
   <div class="info">
     <p>当前显示第 {{ currentSlide + 1 }} 张图片 (共 {{ slides.length }} 张)</p>
-    <p>支持鼠标悬停暂停、点击指示器切换、左右箭头导航、鼠标拖拽切换</p>
+    <p>支持鼠标悬停暂停、点击指示器切换、左右箭头导航、鼠标拖拽切换、滚轮切换</p>
     <p>测试无感插入：切换到第二张图片，然后点击"在头部插入图片"按钮</p>
   </div>
 </div>

@@ -24,6 +24,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, onMounted, onUnmounted, nextTick } from "vue"
 import { useDrag } from "@/hooks/useDrag"
+import { useWheel } from "@/hooks/useWheel"
 
 interface CarouselItem {
   id: string
@@ -35,13 +36,15 @@ interface Props {
   interval?: number
   showIndicators?: boolean
   showArrows?: boolean
+  initialIndex?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
   autoplay: true,
   interval: 3000,
   showIndicators: true,
-  showArrows: true
+  showArrows: true,
+  initialIndex: 0
 })
 
 const emit = defineEmits<{
@@ -222,10 +225,24 @@ function handleMouseLeave() {
   }
 }
 
+// 初始化轮播图位置
+function initializeCarousel() {
+  setupClones()
+
+  // 根据initialIndex设置初始位置
+  const validInitialIndex = Math.max(0, Math.min(props.initialIndex, realItemCount.value - 1))
+  if (validInitialIndex > 0 && realItemCount.value > 0) {
+    // 无感切换到指定位置（不触发过渡动画）
+    currentIndex.value = validInitialIndex + 1 // +1是因为有克隆项偏移
+    emit('change', validInitialIndex)
+  }
+
+  startAutoplay()
+}
+
 onMounted(() => {
   nextTick(() => {
-    setupClones()
-    startAutoplay()
+    initializeCarousel()
   })
 })
 
@@ -256,6 +273,20 @@ const { isDragging } = useDrag(trackRef, {
   },
   onSwipeRight: () => {
     prev()
+  }
+})
+
+// 滚轮功能
+const { isWheeling } = useWheel(trackRef, {
+  threshold: 100,
+  debounceTime: 150,
+  disabled: isTransitioning,
+  preventDefault: true,
+  onWheelUp: () => {
+    prev()
+  },
+  onWheelDown: () => {
+    next()
   }
 })
 
